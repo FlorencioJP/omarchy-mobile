@@ -171,6 +171,8 @@ grep -qx 'Before=bluetooth.service' "$tmp/root/usr/lib/systemd/system/omamobile-
   || fail "the address is set before bluetoothd starts"
 [[ $(readlink "$tmp/root/usr/lib/systemd/system/multi-user.target.wants/omamobile-boot-success.service") == ../omamobile-boot-success.service ]] \
   || fail "the boot-success unit is enabled by a vendor wants link"
+[[ $(cat "$tmp/root/usr/lib/omamobile/shell-env.d/70-lynx.conf") == OMAMOBILE_LOCK_AROUND_SENSOR=1 ]] \
+  || fail "the shell lays out the PIN view around the fingerprint sensor"
 for absent in usr/bin/omamobile-wifi-start usr/bin/omamobile-charge-guard \
               usr/bin/omamobile-camera-start; do
   [[ ! -e $tmp/root/$absent ]] || fail "install includes $absent"
