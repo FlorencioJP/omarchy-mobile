@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Lynx CP2A factory DTBO #9, fragment 4. See linux-omamobile #407.
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/soc/samsung,exynos-usi.h>
+
+&usi8 {
+    samsung,mode = <USI_MODE_I2C>;
+    status = "okay";
+};
+
+&hsi2c_8 {
+    #address-cells = <1>;
+    #size-cells = <0>;
+    clock-frequency = <400000>;
+    status = "okay";
+
+    haptic-driver@43 {
+        compatible = "cirrus,cs40l26a";
+        reg = <0x43>;
+        interrupts-extended = <&gpa8 1 IRQ_TYPE_LEVEL_LOW>;
+        reset-gpios = <&gpp24 3 GPIO_ACTIVE_LOW>;
+        cirrus,boost-peak-microamp = <2500000>;
+        cirrus,boost-ctl-microvolt = <10000000>;
+        cirrus,lra-f0-hz = <170>;
+        cirrus,lra-redc-micro-ohms = <13000000>;
+    };
+};

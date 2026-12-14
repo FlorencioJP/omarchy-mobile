@@ -1,0 +1,20 @@
+[Unit]
+Description=Pixel 7a buttons, torch and fuel gauge
+ConditionKernelCommandLine=lynx_wifi=1
+ConditionPathExists=!/var/lib/lynx-parts/in-progress
+Requires=lynx-wifi.service
+After=lynx-wifi.service
+
+[Service]
+Type=oneshot
+StateDirectory=lynx-parts
+StateDirectoryMode=0700
+ExecStartPre=/usr/bin/mkdir /var/lib/lynx-parts/in-progress
+ExecStartPre=/usr/bin/sync
+ExecStart=/usr/bin/python3 -u /run/lynx/guard.py parts
+ExecStartPost=/usr/bin/rmdir /var/lib/lynx-parts/in-progress
+RemainAfterExit=yes
+TimeoutStartSec=90
+
+[Install]
+WantedBy=multi-user.target

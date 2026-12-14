@@ -1,0 +1,11 @@
+[Unit]
+Description=Pixel 7a speaker protection watchdog
+ConditionKernelCommandLine=lynx_wifi=1
+ConditionPathExists=/run/lynx-speaker/speaker-protection-verified
+
+[Service]
+Type=simple
+WorkingDirectory=/usr/local/lib/lynx-parts/audio
+EnvironmentFile=/usr/local/lib/lynx-parts/audio/env
+ExecStart=/usr/local/lib/lynx-parts/audio/protect watch
+ExecStopPost=/usr/local/lib/lynx-parts/audio/protect mute

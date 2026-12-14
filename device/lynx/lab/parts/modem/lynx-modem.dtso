@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// For offline composition only. CPIF uses raw GPIO levels as on gs201-cheetah.
+/dts-v1/;
+/plugin/;
+
+&{/reserved-memory} {
+    cp_ipc: cp-rmem@ea400000 {};
+    cp_packets: cp-rmem1@e8000000 {};
+};
+
+&pcie_0 {
+    modem {
+        compatible = "samsung,s5300-modem";
+        status = "disabled";
+        memory-region = <&cp_ipc>, <&cp_msi_mem>, <&cp_packets>;
+        ap2cp-pda-active-gpios = <&gph1 1 0>;
+        ap2cp-cp-pwr-on-gpios = <&gph1 2 0>;
+        ap2cp-nreset-gpios = <&gph1 3 0>;
+        ap2cp-cp-wrst-gpios = <&gph1 6 0>;
+        ap2cp-pm-wrst-gpios = <&gpa0 3 0>;
+        ap2cp-wakeup-gpios = <&gph0 2 0>;
+        ap2cp-dump-noti-gpios = <&gph0 3 0>;
+        cp2ap-cp-wrst-gpios = <&gpa0 2 0>;
+        cp2ap-ps-hold-gpios = <&gpa8 2 0>;
+        cp2ap-wakeup-gpios = <&gpa8 3 0>;
+        cp2ap-phone-active-gpios = <&gpa8 4 0>;
+    };
+};

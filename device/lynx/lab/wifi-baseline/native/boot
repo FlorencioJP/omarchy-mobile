@@ -1,0 +1,37 @@
+#!/bin/bash
+set -eu
+umask 077
+base=/usr/local/lib/lynx-wifi
+test "$(uname -r)" = 7.3.0-rc6-omamobile-lynx-aoc1
+grep -Fxq 'androidboot.slot_suffix = "_b"' /proc/bootconfig
+grep -Fzxq google,gs201-lynx /sys/firmware/devicetree/base/compatible
+cd "$base"
+sha256sum --quiet -c SHA256SUMS
+sha256sum --quiet -c display/kernel-notes.sha256
+mkdir /run/lynx
+cp -a fw lib bdwlan.elf board.py guard.py stage SHA256SUMS display boot /run/lynx/
+cd /run/lynx
+if test -e "$base/attended"; then
+    for _ in {1..150}; do
+        test ! -e /run/lynx-host-ready || break
+        sleep 1
+    done
+    test -e /run/lynx-host-ready
+else
+    # Keep SSH available before the first driver is started.
+    sleep 15
+    touch standalone
+fi
+mkdir /var/lib/lynx-wifi/in-progress
+sync
+for step in aoc pci radio; do
+    python3 -u guard.py "$step"
+done
+test -e /sys/class/net/wlp1s0
+for step in bt desktop; do
+    if test -f "$base/enable-$step"; then
+        python3 -u guard.py "$step"
+    fi
+done
+rmdir /var/lib/lynx-wifi/in-progress
+sync

@@ -1,0 +1,40 @@
+#!/bin/bash
+set -eu
+cd /usr/local/lib/lynx-parts/audio
+sha256sum --quiet -c SHA256SUMS
+set -a
+source ./env
+set +a
+test "$(cat /sys/module/firmware_class/parameters/path)" = /run/lynx/fw
+test "$(stat -c %s device.cal)" = 48
+test ! -e /sys/module/aoc_char_dev
+test ! -e /sys/module/snd_soc_cs35l41_spi
+insmod lynx-mic-rails.ko enable=1
+test "$(dmesg | grep -Ec 'lynx-mic-rails: LDO(20M|19S|20S) dmic[123]: (enabled, ctrl now 0xec|ctrl 0xec, on, 1800 mV)')" = 3
+cp -r cirrus /run/lynx/fw/
+insmod audio-probe.ko
+insmod ampbus-probe.ko
+udevadm settle --timeout=6
+for m in soundcore snd snd-timer snd-pcm snd-compress snd-pcm-dmaengine snd-soc-core cs_dsp snd-soc-cs35l41-lib snd-soc-wm-adsp snd-soc-cs35l41 snd-soc-cs35l41-spi aoc_alsa_dev_util aoc_alsa_dev; do
+    test -d "/sys/module/${m//-/_}" || insmod "$m.ko"
+done
+for i in {1..50}; do
+    grep -q '^00-05: EP6 playback' /proc/asound/pcm && break
+    sleep 0.1
+done
+grep -q '^00-05: EP6 playback' /proc/asound/pcm
+trap './protect mute' ERR
+./protect start
+for dir in RX TX; do
+    amixer -q -c0 cset name="TDM_0_$dir Chan" Four
+    amixer -q -c0 cset name="TDM_0_$dir Format" S32_LE
+    amixer -q -c0 cset name="TDM_0_$dir Sample Rate" SR_48K
+done
+amixer -q -c0 cset name="TDM_0_RX Mixer EP6" 1
+timeout 8 aplay -q -D hw:0,5 -t raw -f S16_LE -c2 -r48000 -d 5 /dev/zero &
+pid=$!
+sleep 1
+./protect verify --seconds 2
+wait "$pid"
+systemctl start lynx-speaker-watch.service
+systemctl is-active --quiet lynx-speaker-watch.service

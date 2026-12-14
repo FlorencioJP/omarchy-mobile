@@ -1,0 +1,20 @@
+[Unit]
+Description=Pixel 7a AoC sensor channels and registry
+ConditionKernelCommandLine=lynx_wifi=1
+ConditionPathExists=!/var/lib/lynx-sensors/in-progress
+Requires=lynx-parts.service
+After=lynx-parts.service
+
+[Service]
+Type=oneshot
+StateDirectory=lynx-sensors
+StateDirectoryMode=0700
+ExecStartPre=/usr/bin/mkdir /var/lib/lynx-sensors/in-progress
+ExecStartPre=/usr/bin/sync
+ExecStart=/usr/bin/python3 -u /run/lynx/guard.py sensors
+ExecStartPost=/usr/bin/rmdir /var/lib/lynx-sensors/in-progress
+RemainAfterExit=yes
+TimeoutStartSec=90
+
+[Install]
+WantedBy=multi-user.target

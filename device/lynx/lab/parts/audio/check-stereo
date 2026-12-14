@@ -1,0 +1,50 @@
+#!/bin/bash
+# Run as root on the test phone only, with the owner's knowledge.
+# Two quiet 1 kHz bursts. Microphone samples remain in memory.
+set -eu
+asuser(){ runuser -u "$(id -nu 1000)" -- env HOME="$(getent passwd 1000|cut -d: -f6)" DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus XDG_RUNTIME_DIR=/run/user/1000 "$@"; };
+systemctl is-active --quiet lynx-speaker-watch
+asuser wpctl inspect @DEFAULT_AUDIO_SINK@ | grep -q 'node.description = "Built-in Audio Speaker"'
+asuser wpctl inspect @DEFAULT_AUDIO_SOURCE@ | grep -q 'node.description = "Built-in Audio Microphone"'
+test "$(asuser wpctl get-volume @DEFAULT_AUDIO_SINK@)" = 'Volume: 0.40'
+asuser python3 - <<'PY'
+import array,math,subprocess as s,time,threading,sys
+fs=48000
+buf=bytearray()
+cmd=['--raw','--format=s16','--rate=48000','--channels=2','-']
+p=s.Popen(['timeout','6','pw-record']+cmd, stdout=s.PIPE,stderr=s.DEVNULL)
+def sample():
+ while len(buf)<fs*4*5:
+  z=p.stdout.read(3840)
+  if not z:break
+  buf.extend(z)
+t=threading.Thread(target=sample);t.start()
+try:
+ for _ in range(40):
+  if len(buf)>=fs*2: break
+  time.sleep(.05)
+ if len(buf)<fs*2:sys.exit('no input')
+ sig=array.array('h')
+ for ch in (0,1):
+  for i in range(fs):
+   v=int(3276*math.sin(math.pi*i/24)*max(0,min(1,i/480,(33599-i)/480)))
+   sig.extend([v,0] if not ch else [0,v])
+ pos=len(buf)//4
+ r=s.run(['timeout','4','pw-play']+cmd,input=sig.tobytes(),stderr=s.DEVNULL)
+ time.sleep(.2)
+finally:
+ p.terminate();t.join(2)
+print('play',r.returncode,'frames',len(buf)//4,'offset',pos)
+assert r.returncode==0
+for ch in range(2):
+ samples=array.array('h',buf)[ch::2]
+ def tone(block):
+  return round(2*math.hypot(*(sum(x*fn(math.pi*i/24) for i,x in enumerate(block)) for fn in (math.cos,math.sin)))/len(block),2)
+ scores=[tone(samples[i:i+4800]) for i in range(pos-19200,len(samples)-4799,4800)]
+ noise=max(scores[:4])
+ first=sorted(scores[7:13])[3]
+ second=sorted(scores[17:23])[3]
+ print('channel',ch,'noise',noise,'left',first,'right',second)
+ assert max(first,second)>max(1,noise*4)
+ assert (first>second*2 if ch==1 else second>first*2)
+PY

@@ -1,0 +1,48 @@
+--- a/protect
++++ b/protect
+@@ -194,7 +194,7 @@
+   return $ok
+ }
+ 
+-finish() { rm -f "$marker"; sync -f "$STATE" 2>/dev/null || sync; }
++finish() { mv "$marker" "$STATE/last-attempt"; sync -f "$STATE" 2>/dev/null || sync; }
+ 
+ fail() {
+   log "$*"
+@@ -230,14 +230,7 @@
+ # cal_r, cal_status, cal_checksum, cal_ambient. Logs no values.
+ read_calibration() {
+   local dev w i
+-  dev=$(grep -l '^PARTNAME=persist$' "$SYSBLOCK"/*/uevent 2>/dev/null | head -n1)
+-  [[ -n $dev ]] || { log "no persist partition"; return 1; }
+-  dev=${dev%/uevent}
+-  dev=$DEVDIR/${dev##*/}
+-  command -v debugfs >/dev/null || { log "no debugfs (e2fsprogs)"; return 1; }
+-  mkdir -p "$RUN"
+-  # debugfs opens the device read-only unless given -w
+-  (umask 077 && debugfs -R "cat $CAL_PATH" "$dev" > "$cal" 2>/dev/null)
++  install -m 600 "$OMAMOBILE_LYNX_CAL" "$cal" || return 1
+   if (($(stat -c %s "$cal" 2>/dev/null || echo 0) < ${#AMPS[@]} * CAL_WORDS * 4)); then
+     log "persist:$CAL_PATH is missing or short"
+     return 1
+@@ -259,7 +252,7 @@
+       log "calibration record $i (${AMPS[i]}): ambient temperature out of range"; return 1
+     fi
+   done
+-  log "factory calibration read from persist (read-only): both records valid"
++  log "factory calibration read from private backup (read-only): both records valid"
+ }
+ 
+ # per-amplifier levels: level Top|Bottom DIGITAL|ANALOG
+@@ -362,9 +355,9 @@
+   mkdir -p "$RUN" && echo "$since" > "$RUN/speaker-protection-since"
+   if compgen -G "$SPIDRV/spi*" >/dev/null; then
+     find_card && mute
+-    rebind || fail "rebinding the amplifiers failed"
++    test -e "$OMAMOBILE_LYNX_CAL" || fail "Missing local speaker calibration"
+   else
+-    modprobe snd_soc_cs35l41_spi || fail "snd_soc_cs35l41_spi failed to load"
++    fail "Expected freshly bound amplifiers"
+   fi
+   for ((i = 0; i < CARD_WAIT * 5; i++)); do find_card && break; sleep 0.2; done
+   find_card || fail "no AoC sound card after ${CARD_WAIT} s (both amplifiers probed? the AoC up?)"

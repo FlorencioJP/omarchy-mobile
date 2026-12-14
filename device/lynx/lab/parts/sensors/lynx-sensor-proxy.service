@@ -1,0 +1,21 @@
+[Unit]
+Description=Pixel 7a sensor proxy
+ConditionKernelCommandLine=lynx_wifi=1
+Requires=lynx-sensors.service
+After=lynx-sensors.service dbus.service
+ConditionPathExists=/dev/acd-com.google.usf
+
+[Service]
+Type=dbus
+BusName=net.hadess.SensorProxy
+ExecStart=/usr/bin/python3 -B /usr/local/lib/lynx-sensors/sensor_proxy.py
+DevicePolicy=closed
+DeviceAllow=/dev/acd-com.google.usf rw
+DeviceAllow=/dev/acd-com.google.usf.non_wake_up rw
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+&{/soc@0/usi@109000c0/i2c@10900000} {
+    #address-cells = <1>;
+    #size-cells = <0>;
+    lynx_focus: lens@24 {
+        compatible = "onnn,lc898129";
+        reg = <0x24>;
+        vio-supply = <&ldo12s>;
+        vm-supply = <&cam_ldo5>;
+        vdda-supply = <&cam_ldo4>;
+    };
+};
+
+&{/soc@0/usi@109000c0/i2c@10900000/camera@1a} {
+    firmware-name = "omamobile/camera/lynx-imx787.bin";
+    orientation = <1>;
+    rotation = <270>;
+    lens-focus = <&lynx_focus>;
+    port {
+        lynx_main: endpoint {
+            remote-endpoint = <&csis1_in>;
+            bus-type = <1>; data-lanes = <1 2 3>;
+            link-frequencies = /bits/ 64 <453120000>;
+        };
+    };
+};
+
+&csis1_in {
+    remote-endpoint = <&lynx_main>;
+    bus-type = <1>; data-lanes = <1 2 3>;
+};
+&csis1 { status = "okay"; };

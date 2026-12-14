@@ -1,0 +1,195 @@
+#!/bin/bash
+# Called by guard.py with a fresh watchdog for each step.
+set -eu
+cd /run/lynx
+umask 077
+test -e standalone || test "$(cat /sys/class/net/usb0/carrier)" = 1
+test ! -e /dev/sda
+case $1 in desktop|parts|sensors|gnss) ;; *) test ! -e /sys/class/bluetooth/hci0 ;; esac
+for disk in /sys/block/sda/sda*; do
+    grep -qx PARTNAME=userdata "$disk/uevent" || test "$(cat "$disk/ro")" = 1
+done
+if pgrep -x 'storageproxyd|modemmanager|ModemManager|fprintd'; then exit 1; fi
+aoc=/sys/bus/platform/devices/181d0000.aoc
+load_modules() {
+    for driver in "$@"; do
+        echo "Loading $driver"
+        modprobe -d /run/lynx "$driver"
+    done
+}
+online() {
+    test "$(cat "$aoc/restart_count")" = 0
+    dmesg |grep -Fq '14022723-polygon did become online with 82 services'
+    test -e standalone || test "$(cat /sys/class/net/usb0/carrier)" = 1
+}
+case $1 in
+gnss)
+    cd /usr/local/lib/lynx-parts/gnss
+    sha256sum --quiet -c SHA256SUMS
+    test -d /sys/module/sec_acpm
+    insmod gnss-probe.ko
+    udevadm settle --timeout=8
+    insmod bcm4775x-gnss.ko
+    udevadm settle --timeout=8
+    test -c /dev/ttyBCM
+    test -c /dev/bbd_patch ;;
+sensors) exec bash /usr/local/lib/lynx-sensors/start ;;
+parts)
+    test -d radio-ready
+    online
+    cd /usr/local/lib/lynx-parts
+    sha256sum --quiet -c SHA256SUMS
+    insmod keys-probe.ko
+    grep -q 'Name="gpio-keys"' /proc/bus/input/devices
+    insmod leds-lm3644.ko
+    insmod torch-probe.ko
+    insmod max17042_battery.ko
+    insmod gauge-probe.ko
+    udevadm settle --timeout=10
+    test "$(cat /sys/class/leds/white:torch/brightness)" = 0
+    cat /sys/class/power_supply/max170xx_battery/capacity
+    if test -d charger; then
+        (
+            cd charger
+            sha256sum --quiet -c SHA256SUMS
+            insmod max77759.ko
+            insmod max77759_charger.ko temp_guard=1 default_ilim_ua=500000
+            insmod charger-probe.ko
+            # The charger probes asynchronously after the PMIC.
+            for attempt in {1..50}; do
+                test -r /sys/class/power_supply/max77759-charger/input_current_limit && break
+                sleep 0.1
+            done
+            udevadm settle --timeout=10
+            test "$(cat /sys/module/max77759_charger/parameters/temp_guard)" = Y
+            cd /sys/class/power_supply/max77759-charger
+            test "$(cat input_current_limit)" -le 500000
+            test "$(cat constant_charge_voltage_max)" -le 4350000
+        )
+    fi
+    if test -d haptics; then
+        cd haptics
+        sha256sum --quiet -c SHA256SUMS
+        test "$(cat /sys/module/firmware_class/parameters/path)" = /run/lynx/fw
+        cp cs40l26.wmfw cs40l26.bin /run/lynx/fw/
+        insmod input/ff-memless.ko
+        test -d /sys/module/cs_dsp || insmod firmware/cirrus/cs_dsp.ko
+        insmod input/misc/cs40l26-vibra.ko
+        insmod haptics-probe.ko
+        udevadm settle --timeout=10
+        grep -q cs40l26_vibra /proc/bus/input/devices
+    fi
+    online ;;
+aoc)
+    test ! -e /sys/module/aoc_core
+    test ! -e /sys/module/pcie_gs201
+    test ! -e /sys/module/ath11k_pci
+    sha256sum --quiet -c SHA256SUMS
+    echo /run/lynx/fw > /sys/module/firmware_class/parameters/path
+    load_modules trusty_core trusty_log trusty_ipc trusty_virtio
+    sleep 1
+    test -c /dev/trusty-ipc-dev0
+    load_modules gsa gs201_aoc_sysmmu mailbox_wc
+    modprobe -d /run/lynx aoc_core aoc_disable_restart=1
+    test -e "$aoc/firmware"
+    echo aoc.bin > "$aoc/firmware"
+    for _ in {1..15}; do
+        grep -q '^Services : 82' "$aoc/services" 2>/dev/null && break
+        sleep 1
+    done
+    online
+    head -1 "$aoc/services"
+    mkdir online ;;
+pci)
+    test -d online
+    online
+    load_modules phy_gs201_pcie pwrseq_qcom_wcn pci_pwrctrl_pwrseq pcie_gs201
+    sleep 3
+    online
+    python3 board.py
+    mkdir pci-ready ;;
+radio)
+    test -d pci-ready
+    online
+    test ! -e /sys/module/ath11k_pci
+    load_modules ctr ccm gcm qrtr_mhi ath11k_pci
+    for _ in {1..30}; do
+        test -d /sys/class/ieee80211/phy0 && break
+        sleep 1
+    done
+    online
+    test -d /sys/class/ieee80211/phy0
+    ls /sys/class/net
+    mkdir radio-ready ;;
+desktop)
+    test -d radio-ready
+    online
+    load_modules exynos_mailbox acpm_protocol clk_acpm sec_acpm goodix_berlin_spi panthor
+    insmod display/gpu-probe.ko
+    udevadm settle --timeout=12
+    test -c /dev/dri/renderD128
+    grep -q 'Goodix Berlin' /proc/bus/input/devices
+    if test -d /usr/local/lib/lynx-parts/panel; then
+        (
+            cd /usr/local/lib/lynx-parts/panel
+            sha256sum --quiet -c SHA256SUMS
+            grep -q '^CmaTotal: *393216 kB' /proc/meminfo
+            for m in backlight cec drm_display_helper drm_dma_helper panel-samsung-s6e3fc5; do
+                test -d "/sys/module/${m//-/_}" || insmod "$m.ko"
+            done
+            insmod gs-dsim-cmd.ko allow_tx=1
+            insmod panel-probe.ko
+            insmod gs-decon.ko max_refresh=60
+            # The first DSIM probe may wait for DECON until both exist.
+            if ! test -L /sys/bus/platform/devices/1c2c0000.dsi/driver; then
+                echo 1c2c0000.dsi > /sys/bus/platform/drivers_probe
+            fi
+            # Deferred probe can finish after the udev queue empties.
+            for attempt in {1..50}; do
+                test -d /sys/class/drm/card*-DSI-1 && break
+                sleep 0.1
+            done
+            test -d /sys/class/drm/card*-DSI-1
+            udevadm settle --timeout=10
+        )
+    fi
+    mkdir -p /run/systemd/system/omamobile-lynx-hardware.service.d
+    cat > /run/systemd/system/omamobile-lynx-hardware.service.d/lynx.conf <<'UNIT'
+[Service]
+ExecStart=
+ExecStart=/usr/bin/test -c /dev/dri/renderD128
+ExecStart=/usr/bin/grep -q "Goodix Berlin" /proc/bus/input/devices
+ExecStop=
+UNIT
+    systemctl daemon-reload
+    if test -d /usr/local/lib/lynx-parts/audio; then
+        bash /usr/local/lib/lynx-parts/audio/start
+    fi
+    systemctl start --no-block sddm.service
+    online ;;
+bt)
+    test -d radio-ready
+    online
+    load_modules hci_uart
+    udevadm settle --timeout=12
+    test -d /sys/class/bluetooth/hci0
+    systemctl start bluetooth.service
+    online ;;
+scan)
+    test -d radio-ready
+    online
+    dev=$(iw dev | awk '/Interface /{print $2;exit}')
+    [[ $dev == wl* ]]
+    nmcli device set "$dev" managed no
+    sleep 1
+    ip link set "$dev" up
+    iw dev "$dev" scan passive > scan.txt
+    awk '/^BSS /{n++} END{print n+0,"BSS";exit !n}' scan.txt
+    online
+    mkdir scanned ;;
+join)
+    test -d scanned
+    online
+    bash ./join ;;
+*) exit 1 ;;
+esac

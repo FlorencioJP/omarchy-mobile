@@ -1,0 +1,13 @@
+#!/bin/bash
+set -eu
+cd /usr/local/lib/lynx-parts/fp
+grep -Fxq 'androidboot.slot_suffix = "_b"' /proc/bootconfig
+test "$(uname -r)" = 7.3.0-rc6-omamobile-lynx-aoc1
+grep -aq 'google,gs201-lynx' /sys/firmware/devicetree/base/compatible
+sha256sum --quiet -c SHA256SUMS
+systemctl start lynx-gnss-prepare
+grep -qx vdd_udfps /sys/class/regulator/*/name
+test -d /sys/module/goodix_fp || insmod goodix-fp.ko
+test -c /dev/goodix_fp
+test -d /sys/module/sg || insmod sg.ko
+udevadm settle -t 5

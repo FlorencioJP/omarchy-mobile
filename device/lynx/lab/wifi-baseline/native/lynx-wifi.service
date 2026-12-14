@@ -1,0 +1,17 @@
+[Unit]
+Description=Pixel 7a Wi-Fi on the local AoC kernel
+ConditionKernelCommandLine=lynx_wifi=1
+ConditionPathExists=!/var/lib/lynx-wifi/in-progress
+After=NetworkManager.service sshd.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+StateDirectory=lynx-wifi
+StateDirectoryMode=0700
+ExecStart=/bin/bash /usr/local/lib/lynx-wifi/boot
+RemainAfterExit=yes
+TimeoutStartSec=480
+
+[Install]
+WantedBy=multi-user.target

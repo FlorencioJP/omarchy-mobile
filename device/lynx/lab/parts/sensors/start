@@ -1,0 +1,16 @@
+#!/bin/bash
+set -eu
+cd /usr/local/lib/lynx-sensors
+sha256sum --quiet -c SHA256SUMS
+test "$(cat /sys/bus/platform/devices/181d0000.aoc/restart_count)" = 0
+test ! -e /dev/acd-com.google.usf
+test "$(python3 -B -c 'import usf;print(hex(usf.device_cdt()))')" = 0x56100
+insmod lynx-sensor-rails.ko enable=1 cycle=1
+dmesg |grep -q 'lynx-sensor-rails: LDO7S sensors: enabled, ctrl now 0xac'
+dmesg |grep -q 'lynx-sensor-rails: LDO5S prox: enabled, ctrl now 0xbc'
+insmod aoc/aoc_channel_dev.ko
+udevadm settle --timeout=10
+test -c /dev/acd-com.google.usf
+timeout 15 python3 -B usf.py --load-registry registry registry/append --list > /run/lynx/sensors.log
+grep -q 'type  *1 (accelerometer)' /run/lynx/sensors.log
+grep -q 'type  *2 (gyroscope)' /run/lynx/sensors.log

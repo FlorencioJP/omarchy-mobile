@@ -1,0 +1,42 @@
+--- a/max77759_charger.c
++++ b/max77759_charger.c
+@@ -459,6 +459,8 @@
+ 		break;
+ 	case POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE_MAX:
+ 		ret = get_float_voltage(chg);
++        if (ret > 0)
++            ret *= 1000;
+ 		break;
+ 	case POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT:
+ 		ret = get_input_current_limit(chg);
+@@ -626,8 +628,7 @@
+ 		return ret;
+ 
+ 	if (power_supply_get_battery_info(chg->psy, &info)) {
+-		fv = CHG_FV_DEFAULT_MV;
+-		fast_chg_curr = CHG_CC_DEFAULT_UA;
++        return -ENODEV;
+ 	} else {
+ 		fv = info->constant_charge_voltage_max_uv / 1000;
+ 		fast_chg_curr = info->constant_charge_current_max_ua;
+@@ -655,20 +656,6 @@
+ 	if (ret)
+ 		goto relock;
+ 
+-	ret = regmap_update_bits(chg->regmap, MAX77759_CHGR_REG_CHG_CNFG_18,
+-				 MAX77759_CHGR_REG_CHG_CNFG_18_WDTEN, 0);
+-	if (ret)
+-		goto relock;
+-
+-	/*
+-	 * Disable the fast-charge safety timer. At a low input limit a full
+-	 * charge outlasts it, and the charger then stops in a timer fault
+-	 * with the cable still in, until it is replugged or reset.
+-	 */
+-	ret = regmap_update_bits(chg->regmap, MAX77759_CHGR_REG_CHG_CNFG_01,
+-				 MAX77759_CHGR_REG_CHG_CNFG_01_FCHGTIME, 0);
+-	if (ret)
+-		goto relock;
+ 
+ 	return unlock_prot_regs(chg, false);
+ 

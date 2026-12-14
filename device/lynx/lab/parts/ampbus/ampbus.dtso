@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+&usi7 { status = "okay"; };
+&spi_7 { status = "okay"; };

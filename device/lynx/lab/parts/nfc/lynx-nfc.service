@@ -1,0 +1,15 @@
+[Unit]
+Description=Pixel 7a ST54J NFC controller
+Requires=lynx-parts.service
+After=lynx-parts.service
+ConditionKernelCommandLine=lynx_wifi=1
+ConditionPathExists=/sys/bus/i2c/devices/2-0043
+
+[Service]
+Type=oneshot
+WorkingDirectory=/usr/local/lib/lynx-parts/nfc
+ExecStartPre=/usr/bin/sha256sum -c SHA256SUMS
+ExecStart=/bin/bash ./start
+ExecStop=/usr/bin/nfctool -d nfc0 -0
+RemainAfterExit=yes
+TimeoutStartSec=25

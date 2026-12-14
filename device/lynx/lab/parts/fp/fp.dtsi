@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Lynx Goodix G7. Trusty owns the SPI bus.
+&{/} {
+    fingerprint {
+        compatible = "goodix,g7-udfps";
+        interrupts-extended = <&gpa9 2 IRQ_TYPE_EDGE_RISING>;
+        vdd-supply = <&ldo15s>;
+        reset-gpios = <&gpp1 1 GPIO_ACTIVE_LOW>;
+        pinctrl-0 = <&fp_irq &fp_reset>;
+        pinctrl-names = "default";
+    };
+};
+&pinctrl_gpio_alive {
+    fp_irq: fp-irq-pins {
+        samsung,pins = "gpa9-2";
+        samsung,pin-function = <15>;
+        samsung,pin-pud = <0>;
+        samsung,pin-drv = <0>;
+    };
+};
+&pinctrl_peric0 {
+    fp_reset: fp-reset-pins {
+        samsung,pins = "gpp1-1";
+        samsung,pin-function = <1>;
+        samsung,pin-pud = <0>;
+    };
+};

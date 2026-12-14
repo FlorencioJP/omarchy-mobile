@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Lynx DTBO 9. CS35L41 wiring shared with cheetah, 4 uF on lynx.
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/soc/samsung,exynos-usi.h>
+&{/} {
+	/* S2MPG13 BUCKA ("SA"), always on; no S2MPG13 regulator driver yet. */
+	amp_va: regulator-amp-va {
+		compatible = "regulator-fixed";
+		regulator-name = "amp-va";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
+	/* The amplifiers' VP pins sit directly on VSYS (stock: V_SYS_DUMMY). */
+	amp_vp: regulator-amp-vp {
+		compatible = "regulator-fixed";
+		regulator-name = "amp-vp";
+		regulator-min-microvolt = <4200000>;
+		regulator-max-microvolt = <4200000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+};
+
+&usi7 {
+	samsung,mode = <USI_MODE_SPI>;
+};
+
+&spi_7 {
+    #address-cells = <1>;
+    #size-cells = <0>;
+	cs-gpios = <&gpp14 3 GPIO_ACTIVE_LOW>, <&gpp22 1 GPIO_ACTIVE_LOW>;
+	num-cs = <2>;
+
+	amp_top: amplifier@0 {
+		compatible = "cirrus,cs35l41";
+		reg = <0>;
+		#sound-dai-cells = <1>;
+		interrupts-extended = <&gpa6 3 IRQ_TYPE_LEVEL_HIGH>;
+		/* AMP1_RESET_L: the driver drives 1 to release reset */
+		reset-gpios = <&gpp17 1 GPIO_ACTIVE_HIGH>;
+		VA-supply = <&amp_va>;
+		VP-supply = <&amp_vp>;
+		sound-name-prefix = "Top";
+		cirrus,subsystem-id = "lynx";
+		cirrus,boost-type = <0>;
+		cirrus,boost-peak-milliamp = <2500>;
+		cirrus,boost-ind-nanohenry = <1000>;
+		cirrus,boost-cap-microfarad = <4>;
+		cirrus,asp-sdout-hiz = <3>;
+		/* the stock protection firmware does not survive hibernation */
+		cirrus,dsp-no-hibernate;
+		/* GPIO2 = push-pull interrupt, active high */
+		cirrus,gpio2-src-select = <5>;
+		cirrus,gpio2-output-enable;
+		spi-max-frequency = <4000000>;
+	};
+
+	amp_bottom: amplifier@1 {
+		compatible = "cirrus,cs35l41";
+		reg = <1>;
+		#sound-dai-cells = <1>;
+		interrupts-extended = <&gpa8 6 IRQ_TYPE_LEVEL_HIGH>;
+		/* AMP2_RESET_L: the driver drives 1 to release reset */
+		reset-gpios = <&gpp25 2 GPIO_ACTIVE_HIGH>;
+		VA-supply = <&amp_va>;
+		VP-supply = <&amp_vp>;
+		sound-name-prefix = "Bottom";
+		cirrus,subsystem-id = "lynx";
+		cirrus,boost-type = <0>;
+		cirrus,boost-peak-milliamp = <2500>;
+		cirrus,boost-ind-nanohenry = <1000>;
+		cirrus,boost-cap-microfarad = <4>;
+		cirrus,asp-sdout-hiz = <3>;
+		/* the stock protection firmware does not survive hibernation */
+		cirrus,dsp-no-hibernate;
+		cirrus,gpio2-src-select = <5>;
+		cirrus,gpio2-output-enable;
+		spi-max-frequency = <4000000>;
+	};
+};
+#include "/local/parts/audio/aoc-links.dtsi"

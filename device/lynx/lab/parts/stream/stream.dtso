@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+/plugin/;
+
+&{/soc@0/usi@109200c0/i2c@10920000/camera@1a} {
+    firmware-name = "omamobile/camera/lynx-imx712.bin";
+    orientation = <1>;
+    rotation = <90>;
+    port {
+        lynx_uw: endpoint {
+            remote-endpoint = <&csis0_in>;
+            data-lanes = <1 2 3 4>;
+            link-frequencies = /bits/ 64 <552960000>;
+        };
+    };
+};
+
+&csis0_in {
+    remote-endpoint = <&lynx_uw>;
+    data-lanes = <1 2 3 4>;
+};
+&csis_dcphy {
+    firmware-name = "omamobile/camera/lynx-dcphy.bin";
+    status = "okay";
+};
+&csis0 { status = "okay"; };
+
+&{/soc@0/usi@109100c0/i2c@10910000/camera@1a} {
+    firmware-name = "omamobile/camera/lynx-imx712.bin";
+    orientation = <0>;
+    rotation = <270>;
+    port {
+        lynx_front: endpoint {
+            remote-endpoint = <&csis4_in>;
+            data-lanes = <1 2 3 4>;
+            link-frequencies = /bits/ 64 <552960000>;
+        };
+    };
+};
+
+&csis4_in {
+    remote-endpoint = <&lynx_front>;
+    data-lanes = <1 2 3 4>;
+};
+&csis4 { status = "okay"; };

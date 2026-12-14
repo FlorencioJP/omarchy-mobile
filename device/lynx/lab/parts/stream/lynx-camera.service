@@ -1,0 +1,19 @@
+[Unit]
+Description=Pixel 7a camera modules
+Requires=lynx-parts.service lynx-sensors.service
+After=lynx-parts.service lynx-sensors.service
+ConditionKernelCommandLine=lynx_wifi=1
+ConditionPathExists=!/var/lib/lynx-camera/in-progress
+
+[Service]
+Type=oneshot
+StateDirectory=lynx-camera
+StateDirectoryMode=0700
+ExecStartPre=/usr/bin/mkdir /var/lib/lynx-camera/in-progress
+ExecStartPre=/usr/bin/sync
+ExecStart=/usr/bin/bash /usr/local/lib/lynx-parts/camera/start
+ExecStartPost=/usr/bin/rmdir /var/lib/lynx-camera/in-progress
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

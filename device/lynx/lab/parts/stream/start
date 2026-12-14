@@ -1,0 +1,26 @@
+#!/bin/bash
+set -eu
+cd /usr/local/lib/lynx-parts/camera
+test "$(uname -r)" = 7.3.0-rc6-omamobile-lynx-aoc1
+grep -Fxq 'androidboot.slot_suffix = "_b"' /proc/bootconfig
+grep -aq 'google,gs201-lynx' /sys/firmware/devicetree/base/compatible
+systemctl is-active --quiet lynx-parts
+systemctl start lynx-gnss-prepare
+sha256sum --quiet -c SHA256SUMS
+load() {
+    for name; do
+        test -d "/sys/module/${name//-/_}" || insmod "./$name.ko"
+    done
+}
+load lynx-domains gpio-s2mpg13 camera-probe
+udevadm settle -t 5
+load lynx-mclk slg51002-regulator
+test -d /sys/bus/i2c/devices/2-0075/driver
+load mc videobuf2-common videobuf2-memops videobuf2-dma-contig videodev videobuf2-v4l2 v4l2-async v4l2-fwnode v4l2-cci
+load stream-probe maincam-probe phy-gs201-mipi-dcphy-rx lc898129 imx712 imx787
+test -d /sys/bus/i2c/devices/3-0024/driver
+test -d /sys/bus/i2c/drivers/imx787/3-001a
+for n in 4 5; do test -d /sys/bus/i2c/drivers/imx712/$n-001a; done
+test -d /sys/module/gs201_csis || insmod ./gs201-csis.ko link_only=0
+udevadm settle -t 5
+ls /dev/video[0-9] /dev/media[0-9]

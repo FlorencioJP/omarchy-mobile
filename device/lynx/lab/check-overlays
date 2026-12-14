@@ -1,0 +1,25 @@
+#!/bin/bash
+# Offline only. Mount this directory read-only at /local and the configured
+# kernel source and build trees at /work/src and /work/native.
+set -euo pipefail
+board=/work/native/arch/arm64/boot/dts/exynos/google/gs201-lynx.dtb
+test "$(fdtget "$board" / model)" = "Google Pixel 7a"
+tmp=$(mktemp -d)
+trap 'find "$tmp" -depth -delete' EXIT
+sed '/^\/dts-v1\/;/d; /^\/plugin\/;/d' /repo/device/cheetah/overlays/aoc-sound-test.dtso > "$tmp/links.dtsi"
+for part in keys gauge haptics torch charger panel ampbus audio nfc gnss camera stream maincam; do
+    mkdir "$tmp/$part"
+    cd "$tmp/$part"
+    base=$board
+    case $part in
+        camera) base=$tmp/gnss/combined.dtb ;;
+        stream) base=$tmp/camera/combined.dtb ;;
+        maincam) base=$tmp/stream/combined.dtb ;;
+    esac
+    clang -E -nostdinc -undef -D__DTS__ -x assembler-with-cpp \
+        -I "$tmp" -I /work/src/scripts/dtc/include-prefixes "/local/parts/$part/$part.dtso" > overlay.dts
+    dtc -@ -I dts -O dtb -o overlay.dtbo overlay.dts
+    fdtoverlay -i "$base" -o combined.dtb overlay.dtbo
+    bash "/local/parts/$part/check.sh"
+    echo "ok - $part"
+done

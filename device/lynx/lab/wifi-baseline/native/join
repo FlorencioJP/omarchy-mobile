@@ -1,0 +1,28 @@
+#!/bin/bash
+set -eu
+umask 077
+dev=$(iw dev | awk '/Interface /{print $2;exit}')
+[[ $dev == wl* ]]
+profile=/run/NetworkManager/system-connections/lynx-wifi-test.nmconnection
+test -s "$profile"
+test "$(stat -c %a "$profile")" = 600
+nmcli connection load "$profile" >nm-load.log 2>&1
+nmcli device set "$dev" managed yes
+for _ in {1..20}; do
+    nmcli -g GENERAL.STATE device show "$dev" |grep -q '^30 ' && break
+    sleep 0.5
+done
+nmcli -g GENERAL.STATE device show "$dev" |grep -q '^30 '
+systemd-run --quiet --unit=lynx-net-rollback --on-active=65s nmcli connection down lynx-wifi-test
+nmcli --wait 25 connection up lynx-wifi-test ifname "$dev" >nm-up.log 2>&1
+iw dev "$dev" link |grep -q '^Connected'
+echo associated
+nmcli device modify "$dev" ipv4.route-metric 50 ipv6.route-metric 50
+sleep 1
+ip -4 route get 1.1.1.1 |grep -Fq "dev $dev "
+echo IPv4
+ping -I "$dev" -c 3 -W 2 1.1.1.1 |grep 'packets transmitted'
+getent ahostsv4 example.com >/dev/null
+echo DNS
+curl -4 --interface "$dev" --max-time 8 -fsS -o /dev/null -w 'HTTPS %{http_code}\n' https://example.com/
+systemctl stop lynx-net-rollback.timer

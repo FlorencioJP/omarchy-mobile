@@ -1,0 +1,11 @@
+#!/bin/bash
+set -eu
+test "$(uname -r)" = 7.3.0-rc6-omamobile-lynx-aoc1
+grep -Fxq 'androidboot.slot_suffix = "_b"' /proc/bootconfig
+test "$(readlink -f /sys/bus/i2c/devices/2-0043/of_node)" = /sys/firmware/devicetree/base/soc@0/usi@109700c0/i2c@10970000/haptic-driver@43
+for m in nfc nci st-nci nfc-probe st-nci_i2c; do
+    test -d "/sys/module/${m//-/_}" || insmod "./$m.ko"
+done
+test -d /sys/class/nfc/nfc0
+nfctool -d nfc0 -1
+nfctool -l | grep -q 'Powered: Yes'

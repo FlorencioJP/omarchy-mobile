@@ -1,0 +1,15 @@
+# Private test package for the local lynx kernel. No automatic modem start.
+pkgname=lynx-modem-policy
+pkgver=0.1
+pkgrel=1
+pkgdesc="Manual S5300 test policy for the Pixel 7a"
+arch=(aarch64)
+license=(MIT)
+depends=(omamobile-device-lynx)
+provides=(omamobile-modem-policy)
+conflicts=(omamobile-modem-policy)
+
+package() {
+    install -Dm644 "$startdir/lynx-modem.conf" "$pkgdir/usr/lib/modprobe.d/lynx-modem.conf"
+    install -Dm644 "$startdir/lynx.conf" "$pkgdir/usr/lib/systemd/system/omamobile-modem.service.d/lynx.conf"
+}

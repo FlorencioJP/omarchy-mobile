@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Lynx factory DTBO 9, fragments 9-12. GPIO direction is set by the driver.
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/soc/samsung,exynos-usi.h>
+
+&acpm_ipc {
+    pmic-2 {
+        compatible = "samsung,s2mpg13-pmic";
+        pmic_2_gpio: gpio {
+            compatible = "samsung,s2mpg13-gpio";
+            gpio-controller;
+            #gpio-cells = <2>;
+        };
+        regulators {
+            ldo12s: ldo12s {
+                regulator-name = "vddio_cam";
+                regulator-min-microvolt = <1800000>;
+                regulator-max-microvolt = <1800000>;
+            };
+            ldo15s: ldo15s {
+                regulator-name = "vdd_udfps";
+                regulator-min-microvolt = <2500000>;
+                regulator-max-microvolt = <3300000>;
+            };
+            ldo9s: ldo9s {
+                regulator-name = "vdd_gnss_core";
+                regulator-min-microvolt = <725000>;
+                regulator-max-microvolt = <1300000>;
+            };
+            ldo10s: ldo10s {
+                regulator-name = "vdd_gnss_rf";
+                regulator-min-microvolt = <1600000>;
+                regulator-max-microvolt = <1950000>;
+            };
+            ldo11s: ldo11s {
+                regulator-name = "vdd_gnss_aux";
+                regulator-min-microvolt = <1600000>;
+                regulator-max-microvolt = <1950000>;
+            };
+        };
+    };
+};
+
+&pinctrl_hsi2 {
+    lynx_mcu_resp: gps-mcu-resp {
+        samsung,pins = "gph2-2";
+        samsung,pin-pud = <1>;
+    };
+};
+
+&usi5 {
+    samsung,mode = <USI_MODE_SPI>;
+    status = "okay";
+};
+
+&spi_5 {
+    #address-cells = <1>;
+    #size-cells = <0>;
+    pinctrl-0 = <&spi5_bus &spi5_cs_gpio>;
+    cs-gpios = <&gpp10 3 GPIO_ACTIVE_LOW>;
+    num-cs = <1>;
+    status = "okay";
+
+    gnss@0 {
+        compatible = "brcm,bcm4775-gnss";
+        reg = <0>;
+        spi-max-frequency = <26000000>;
+        spi-cpol;
+        spi-cpha;
+        interrupts-extended = <&gpa6 4 IRQ_TYPE_LEVEL_HIGH>;
+        nstandby-gpios = <&gph2 3 GPIO_ACTIVE_HIGH>;
+        mcu-req-gpios = <&gpp4 3 GPIO_ACTIVE_HIGH>;
+        mcu-resp-gpios = <&gph2 2 GPIO_ACTIVE_HIGH>;
+        host-req-gpios = <&gpa6 4 GPIO_ACTIVE_HIGH>;
+        pinctrl-0 = <&lynx_mcu_resp>;
+        pinctrl-names = "default";
+        vddcore-supply = <&ldo9s>;
+        vddrf-supply = <&ldo10s>;
+        vddaux-supply = <&ldo11s>;
+    };
+};
+
+// The sub-PMIC reads its regulator constraints once, at probe.
+#include "../fp/fp.dtsi"

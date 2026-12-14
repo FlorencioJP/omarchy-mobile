@@ -1,0 +1,20 @@
+--- gs201-cam-power.c
++++ gs201-cam-power.c
+@@ -190,14 +190,14 @@
+ 	if (!cp->powered)
+ 		return;
+ 
++	cam_power_mclk_off(cp);
++	fsleep(CAM_POWER_STEP_US);
++
+ 	if (cp->reset) {
+ 		gpiod_set_value_cansleep(cp->reset, 1);
+ 		fsleep(CAM_POWER_STEP_US);
+ 	}
+ 
+-	cam_power_mclk_off(cp);
+-	fsleep(CAM_POWER_STEP_US);
+-
+ 	cam_power_supplies_off(cp, cp->num_supplies - 1);
+ 
+ 	cp->powered = false;

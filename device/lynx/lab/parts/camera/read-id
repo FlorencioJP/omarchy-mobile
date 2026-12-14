@@ -1,0 +1,29 @@
+#!/bin/bash
+set -eu
+case "$1" in
+    10900000) expected=0787 ;;
+    10910000|10920000) expected=0712 ;;
+    *) exit 2 ;;
+esac
+test "$(uname -r)" = 7.3.0-rc6-omamobile-lynx-aoc1
+grep -Fxq 'androidboot.slot_suffix = "_b"' /proc/bootconfig
+cd /sys/kernel/debug/gs201-cam-power
+for f in */power; do test "$(cat "$f")" = 0; done
+for d in *-001a; do
+    path=$(readlink -f "/sys/bus/i2c/devices/$d/of_node")
+    [[ $path == */i2c@"$1"/camera@1a ]] || continue
+    cd "$d"
+    trap 'echo 0 >power' EXIT
+    echo 1 >power
+    id=
+    for r in 16 17; do
+        echo "0x$r" >read
+        data=$(cat read)
+        [[ $data == "0x00$r = 0x"?? ]]
+        id+=${data##*0x}
+    done
+    echo "$1 sensor ID $id"
+    test "$id" = "$expected"
+    exit 0
+done
+exit 1

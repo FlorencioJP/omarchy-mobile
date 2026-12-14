@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Factory lynx DTBO #9. Keep the existing pack model. No charger or TCPC.
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/soc/samsung,exynos-usi.h>
+
+&pinctrl_gpio_alive {
+    lynx_fg_irq: if-pmic-fg-irq {
+        samsung,pins = "gpa9-3";
+        // exynos_irq_request_resources selects EINT. Runtime pinctrl
+        // cannot add new mux functions after the controller has probed.
+        samsung,pin-pud = <3>;
+        samsung,pin-drv = <0>;
+    };
+};
+
+&usi13 {
+    samsung,mode = <USI_MODE_I2C>;
+    status = "okay";
+};
+
+&hsi2c_13 {
+    #address-cells = <1>;
+    #size-cells = <0>;
+    clock-frequency = <400000>;
+    status = "okay";
+
+    fuel-gauge@36 {
+        compatible = "maxim,max77759-fg";
+        reg = <0x36>;
+        interrupts-extended = <&gpa9 3 IRQ_TYPE_LEVEL_LOW>;
+        pinctrl-0 = <&lynx_fg_irq>;
+        pinctrl-names = "default";
+        shunt-resistor-micro-ohms = <5000>;
+    };
+};

@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Lynx factory DTBO #9 and pgattic's linux-omamobile #406.
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/leds/common.h>
+#include <dt-bindings/soc/samsung,exynos-usi.h>
+
+&usi15 {
+    samsung,mode = <USI_MODE_I2C>;
+    status = "okay";
+};
+
+&hsi2c_15 {
+    #address-cells = <1>;
+    #size-cells = <0>;
+    clock-frequency = <400000>;
+    status = "okay";
+
+    led-controller@63 {
+        compatible = "ti,lm3644";
+        reg = <0x63>;
+        enable-gpios = <&gpp8 2 GPIO_ACTIVE_HIGH>;
+
+        led {
+            function = LED_FUNCTION_TORCH;
+            color = <LED_COLOR_ID_WHITE>;
+            led-sources = <1 2>;
+            led-max-microamp = <50000>;
+        };
+    };
+};

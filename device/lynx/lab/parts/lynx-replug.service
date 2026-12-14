@@ -1,0 +1,14 @@
+[Unit]
+Description=Restore Pixel 7a USB data on a powered cable
+ConditionKernelCommandLine=lynx_wifi=1
+Requires=lynx-parts.service
+After=lynx-parts.service
+
+[Service]
+ExecStart=/bin/bash /usr/local/lib/lynx-parts/replug
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

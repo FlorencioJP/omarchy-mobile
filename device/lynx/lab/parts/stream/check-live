@@ -1,0 +1,17 @@
+#!/bin/bash
+# Run as the graphical session user. Only enumerate cameras, never take pictures.
+set -euo pipefail
+systemctl is-active --quiet lynx-camera
+test -r /dev/dma_heap/system && test -w /dev/dma_heap/system || exit 1
+test "$(cat /sys/module/gs201_csis/parameters/link_only)" = N
+test "$(cat /sys/module/gs201_csis/parameters/keep_failed)" = N
+roles=$(omacam --list)
+for row in 'main 1090 imx787' 'front 1091 imx712' 'ultrawide 1092 imx712'; do
+    read -r role bus chip <<< "$row"
+    grep -E "^$role[[:space:]].*/i2c@${bus}0000/camera@1a .*\\($chip\\)" <<< "$roles"
+done
+test -d /sys/bus/i2c/devices/3-0024/driver
+for profile in imx787 imx712; do
+    grep -Eq '^[[:space:]]+blackLevel: 4096$' "/usr/share/libcamera/ipa/simple/$profile.yaml"
+done
+grep -Eq '^main[[:space:]].*rotation +270 ' <<< "$roles"

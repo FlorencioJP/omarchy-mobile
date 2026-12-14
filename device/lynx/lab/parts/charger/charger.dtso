@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Lynx DTBO 9. Keep the bootloader voltage ceiling and a separate TCPC.
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/interrupt-controller/irq.h>
+
+&{/} {
+    lynx_pack: battery {
+        compatible = "simple-battery";
+        charge-full-design-microamp-hours = <4300000>;
+        constant-charge-voltage-max-microvolt = <4350000>;
+        constant-charge-current-max-microamp = <1266720>;
+    };
+};
+
+&pinctrl_gpio_alive {
+    lynx_pmic_irq: lynx-pmic-irq {
+        samsung,pins = "gpa9-4";
+        samsung,pin-pud = <3>;
+        samsung,pin-drv = <0>;
+    };
+};
+
+&hsi2c_13 {
+    #address-cells = <1>;
+    #size-cells = <0>;
+    pmic@66 {
+        compatible = "maxim,max77759";
+        reg = <0x66>;
+        interrupts-extended = <&gpa9 4 IRQ_TYPE_LEVEL_LOW>;
+        pinctrl-0 = <&lynx_pmic_irq>;
+        pinctrl-names = "default";
+        interrupt-controller;
+        #interrupt-cells = <2>;
+        #address-cells = <0>;
+        monitored-battery = <&lynx_pack>;
+    };
+};

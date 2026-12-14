@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Lynx live Android DT, st21nfc@8. Bus 8 already active for haptics.
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+
+&hsi2c_8 {
+    #address-cells = <1>;
+    #size-cells = <0>;
+    nfc@8 {
+        compatible = "st,st54j-i2c", "st,st21nfcc-i2c";
+        reg = <8>;
+        clocks = <&pmu_system_controller 1>;
+        interrupts-extended = <&gpa9 1 IRQ_TYPE_LEVEL_HIGH>;
+        reset-gpios = <&gph1 5 GPIO_ACTIVE_HIGH>;
+        pinctrl-0 = <&nfc_rst>;
+        pinctrl-names = "default";
+        status = "okay";
+    };
+};
+
+&pinctrl_hsi1 {
+    nfc_rst: nfc-rst-pins {
+        samsung,pins = "gph1-5";
+        samsung,pin-con-pdn = <3>;
+        samsung,pin-pud-pdn = <0>;
+    };
+};

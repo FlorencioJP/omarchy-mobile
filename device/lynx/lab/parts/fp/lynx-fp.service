@@ -1,0 +1,23 @@
+[Unit]
+Description=Pixel 7a Goodix fingerprint bridge
+Requires=lynx-gnss-prepare.service
+After=lynx-gnss-prepare.service
+After=lynx-sensors.service
+Conflicts=omamobile-fp.service
+ConditionKernelCommandLine=lynx_wifi=1
+ConditionPathExists=/dev/trusty-ipc-dev0
+
+[Service]
+Type=simple
+WorkingDirectory=/usr/local/lib/lynx-parts/fp
+Environment=OMAMOBILE_FP_IMAGE=/usr/local/lib/lynx-parts/fp/root
+Environment=OMAMOBILE_FP_PROPS_DEVICE=/usr/local/lib/lynx-parts/fp/props-lynx.conf
+ExecStartPre=/usr/local/lib/lynx-parts/fp/prepare
+ExecStartPre=/bin/sh -ec 'test "$(cat /sys/class/backlight/*/local_hbm_max_timeout)" = 3000 && echo Y > /sys/module/panel_samsung_s6e3fc5/parameters/allow_lhbm'
+ExecStart=/usr/local/lib/lynx-parts/fp/runner start bridge
+ExecStopPost=/bin/sh -c 'echo N > /sys/module/panel_samsung_s6e3fc5/parameters/allow_lhbm'
+KillMode=mixed
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

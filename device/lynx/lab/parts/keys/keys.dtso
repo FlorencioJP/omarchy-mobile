@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Lynx pin assignments from pgattic, derekross/linux-omamobile#404.
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/gpio/gpio.h>
+
+&{/} {
+    gpio-keys {
+        compatible = "gpio-keys";
+        pinctrl-names = "default";
+        pinctrl-0 = <&key_power &key_volup &key_voldown>;
+
+        button-power {
+            linux,code = <KEY_POWER>;
+            gpios = <&gpa10 0 GPIO_ACTIVE_LOW>;
+            wakeup-source;
+        };
+
+        button-vol-up {
+            linux,code = <KEY_VOLUMEUP>;
+            gpios = <&gpa8 5 GPIO_ACTIVE_LOW>;
+            wakeup-source;
+        };
+
+        button-vol-down {
+            linux,code = <KEY_VOLUMEDOWN>;
+            gpios = <&gpa10 1 GPIO_ACTIVE_LOW>;
+            wakeup-source;
+        };
+    };
+};

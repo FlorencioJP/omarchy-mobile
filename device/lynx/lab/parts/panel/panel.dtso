@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Runtime overlay adapted from cx3301J lynx-display-181, 7b27822751df.
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/gpio/gpio.h>
+&{/} {
+	panel_vddi: regulator-panel-vddi {
+		compatible = "regulator-fixed";
+		regulator-name = "panel-vddi";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
+	panel_vci: regulator-panel-vci {
+		compatible = "regulator-fixed";
+		regulator-name = "panel-vci";
+		regulator-min-microvolt = <3000000>;
+		regulator-max-microvolt = <3000000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
+};
+&dsi0 {
+    #address-cells = <1>;
+    #size-cells = <0>;
+	status = "okay";
+	panel: panel@0 {
+		compatible = "samsung,s6e3fc5";
+		reg = <0>;
+		reset-gpios = <&gpa7 1 GPIO_ACTIVE_LOW>;
+		vci-supply = <&panel_vci>;
+		vddi-supply = <&panel_vddi>;
+		width-mm = <64>;
+		height-mm = <141>;
+	};
+};
+
+&decon0 {
+	memory-region = <&cont_splash_mem>;
+	memory-region-names = "boot-framebuffer";
+	status = "okay";
+};

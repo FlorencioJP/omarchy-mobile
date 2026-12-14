@@ -1,0 +1,18 @@
+[Unit]
+Description=Load the Pixel 7a SPI5 GNSS driver on first use
+Requires=lynx-wifi.service
+After=lynx-wifi.service lynx-parts.service lynx-sensors.service
+ConditionKernelCommandLine=lynx_wifi=1
+ConditionPathExists=!/dev/ttyBCM
+ConditionPathExists=!/var/lib/lynx-gnss/in-progress
+
+[Service]
+Type=oneshot
+StateDirectory=lynx-gnss
+StateDirectoryMode=0700
+ExecStartPre=/usr/bin/mkdir /var/lib/lynx-gnss/in-progress
+ExecStartPre=/usr/bin/sync
+ExecStart=/usr/bin/python3 -u /run/lynx/guard.py gnss
+ExecStartPost=/usr/bin/rmdir /var/lib/lynx-gnss/in-progress
+RemainAfterExit=yes
+TimeoutStartSec=90

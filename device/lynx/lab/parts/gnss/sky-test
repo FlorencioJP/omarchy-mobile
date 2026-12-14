@@ -1,0 +1,13 @@
+#!/bin/bash
+# Run as root on lynx with the NMEA socket initially stopped.
+set -eu
+test "$(tr -d '\000' </sys/firmware/devicetree/base/model)" = 'Google Pixel 7a'
+grep -Fxq 'androidboot.slot_suffix = "_b"' /proc/bootconfig
+for unit in omamobile-gnss-nmea.socket omamobile-gnss-nmea.service omamobile-gnss.service; do
+    test "$(systemctl show -p ActiveState --value "$unit")" = inactive
+done
+systemd-run --unit=lynx-sky-outdoor \
+    -p 'ExecStartPre=/usr/bin/systemctl start omamobile-gnss-nmea.socket' \
+    -p 'ExecStopPost=/usr/bin/systemctl stop omamobile-gnss-nmea.socket omamobile-gnss-nmea.service' \
+    -p RuntimeMaxSec=1530 -p StandardOutput=append:/run/lynx-sky-outdoor \
+    /usr/bin/python3 /usr/local/lib/lynx-parts/gnss/check-fix.py 1500

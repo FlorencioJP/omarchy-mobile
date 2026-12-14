@@ -1,0 +1,7 @@
+OMAMOBILE_LYNX_CAL=/usr/local/lib/lynx-parts/audio/device.cal
+OMAMOBILE_AUDIO_LIB=/usr/local/lib/lynx-parts/audio
+OMAMOBILE_FW_DIRS=/run/lynx/fw
+OMAMOBILE_RUN=/run/lynx-speaker
+OMAMOBILE_STATE=/run/lynx-speaker
+OMAMOBILE_SPK_STAGE=media
+OMAMOBILE_SPK_ANALOG=6
